@@ -47,9 +47,11 @@ class RetryPolicy:
     def delay(self, attempt: int, retry_after: str | None, rng: random.Random) -> float:
         if retry_after is not None:
             try:
-                return min(float(retry_after), self.backoff_max_s)
+                seconds = float(retry_after)
             except ValueError:
-                pass  # formato fecha HTTP: se usa el backoff normal
+                seconds = -1.0  # formato fecha HTTP: se usa el backoff normal
+            if seconds >= 0:  # descarta también negativos y «nan», que harían fallar a sleep()
+                return min(seconds, self.backoff_max_s)
         ceiling = min(self.backoff_max_s, self.backoff_base_s * 2**attempt)
         return rng.uniform(0, ceiling)
 
