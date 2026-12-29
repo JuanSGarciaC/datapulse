@@ -168,6 +168,7 @@ def test_policy_backoff_and_validation() -> None:
     rng = random.Random(1)
     assert all(0 <= policy.delay(10, None, rng) <= 5 for _ in range(50))
     assert policy.delay(0, "120", rng) == 5  # Retry-After acotado
+    assert all(0 <= policy.delay(0, bad, rng) <= 1 for bad in ("-5", "nan"))
     assert 0 <= policy.delay(0, "Wed, 21 Oct 2026 07:28:00 GMT", rng) <= 1
     with pytest.raises(ValueError, match="page_size"):
         ProductsClient(_transport(lambda r: httpx.Response(200)), page_size=0)
