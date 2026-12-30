@@ -113,10 +113,9 @@ class ApiClient:
     # -------------------------------------------------------------- consultas
     def ready(self) -> dict[str, Any]:
         try:
-            response = self._http.get("/health/ready")
-        except httpx.TransportError:
+            result: dict[str, Any] = self._http.get("/health/ready").json()
+        except (httpx.TransportError, ValueError):  # ValueError: página de error de un proxy
             return {"status": "unreachable", "database": None}
-        result: dict[str, Any] = response.json()
         return result
 
     def kpis(self, date_from: date | None = None, date_to: date | None = None) -> dict[str, Any]:

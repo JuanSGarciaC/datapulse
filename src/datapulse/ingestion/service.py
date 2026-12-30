@@ -7,7 +7,7 @@ desde la CLI o desde pruebas, sin orquestador.
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -130,7 +130,8 @@ def ingest_products(
         timestamps = [ts for r in selected if (ts := _updated_at(r)) is not None]
         new_wm = (
             WatermarkUpdate(
-                max(timestamps),
+                # Una fecha futura en la fuente dejaría fuera todos los cambios hasta ese día.
+                min(max(timestamps), datetime.now(UTC)),
                 cursor={
                     "pages": fetched.stats.pages,
                     "requests": fetched.stats.requests,

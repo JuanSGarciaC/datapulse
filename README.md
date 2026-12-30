@@ -177,7 +177,7 @@ sin marcas pasan. La cobertura y el resto de cifras son del
 
 | | |
 |---|---|
-| Pruebas Python | **345**: 257 unitarias, 57 de integración contra PostgreSQL real, 26 de contrato (13 contra DummyJSON real), 5 E2E contra el stack. Un `pytest` sin marcas ejecuta 327; las 18 restantes (DummyJSON real y E2E) tienen su propio job |
+| Pruebas Python | **372**: 282 unitarias, 59 de integración contra PostgreSQL real, 26 de contrato (13 contra DummyJSON real), 5 E2E contra el stack. Un `pytest` sin marcas ejecuta 354; las 18 restantes (DummyJSON real y E2E) tienen su propio job |
 | Pruebas de dbt | **39** (unicidad, relaciones, valores aceptados y 5 conciliaciones singulares) |
 | Cobertura | 91 % de líneas y ramas (el CI exige ≥ 90 %); la página del panel se prueba con `AppTest`, que la herramienta de cobertura no mide |
 | Defectos sintéticos | **37** documentados en `manifest.json`; una prueba exige que el pipeline los detecte **exactamente** |

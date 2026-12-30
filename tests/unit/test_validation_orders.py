@@ -83,7 +83,10 @@ def test_each_rule(path: str, value: object, rule: str) -> None:
 
 def test_a_rule_counts_once_per_order() -> None:
     order = copy.deepcopy(ORDER)
-    order["items"] = [dict(ORDER["items"][0], quantity="x"), dict(ORDER["items"][0], quantity="y")]
+    order["items"] = [
+        dict(ORDER["items"][0], quantity="x"),
+        dict(ORDER["items"][0], line_no=2, quantity="y"),
+    ]
     assert [e.rule for e in validate_order(order)] == ["type:items.quantity"]
 
 
@@ -92,6 +95,7 @@ def test_report_counts_duplicates_and_quarantine() -> None:
     report = validate_orders({"orders": [ORDER, ORDER, bad, "not-an-object"]}, max_error_rate=1)
     assert report.duplicates_dropped == 1
     assert report.failures("type:items.quantity") == 1
+    assert report.failures("type:order") == 1
     assert [q.record_key for q in report.quarantined] == ["O000001", None]
     assert report.quarantined[1].payload == {"value": "not-an-object"}
 

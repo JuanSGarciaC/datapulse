@@ -92,7 +92,11 @@ def ensure_user(conn: Connection, user: ServiceUser) -> None:
         text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": user.username}
     ).first()
     verb = "ALTER" if exists else "CREATE"
-    conn.execute(text(f"{verb} ROLE {ident} WITH LOGIN NOSUPERUSER NOCREATEROLE PASSWORD {pwd}"))
+    # Sin text(): tomaría un «:x» de la contraseña por un parámetro (y un «%» el driver).
+    conn.exec_driver_sql(
+        f"{verb} ROLE {ident} WITH LOGIN NOSUPERUSER NOCREATEROLE PASSWORD {pwd}",
+        execution_options={"no_parameters": True},
+    )
     conn.execute(text(f"GRANT {group} TO {ident}"))
     conn.execute(text(f"ALTER ROLE {ident} SET role = {group}"))
     logger.info("service_user_ready", extra={"user": user.username, "group": user.group_role})

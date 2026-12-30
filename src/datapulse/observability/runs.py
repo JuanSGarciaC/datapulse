@@ -124,7 +124,7 @@ class RunRecorder:
                 insert(task_runs).values(
                     task_run_id=handle.task_run_id,
                     run_id=self.run_id,
-                    task_name=name,
+                    task_name=name[:100],  # incluye el nombre del archivo
                     status="running",
                     attempt=attempt,
                 )
