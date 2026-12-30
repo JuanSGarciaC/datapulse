@@ -40,14 +40,13 @@ class IngestionSettings(BaseSettings):
     max_retries: int = 5
     timeout_s: float = 15.0
     landing_dir: Path = Path("data/landing")
-    max_error_rate: float = 0.2
 
 
 def _record(recorder: RunRecorder, outcome: BatchOutcome) -> BatchOutcome:
     recorder.add(
         read=outcome.rows_read,
         loaded=outcome.rows_loaded,
-        rejected=outcome.rows_read if outcome.status == "rejected" else outcome.rows_quarantined,
+        rejected=outcome.rows_read if outcome.rejected else outcome.rows_quarantined,
         partial=outcome.partial,
     )
     return outcome

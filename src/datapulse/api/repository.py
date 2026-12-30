@@ -160,7 +160,10 @@ _ORDER_FACTS: Final = text("""
 """)
 _FRESHNESS: Final = text("""
     SELECT source_name,
-           max(finished_at) FILTER (WHERE status IN ('success', 'partial')) AS last_success_at,
+           -- Una ejecución parcial sin filas cargadas es un lote rechazado: no trajo datos.
+           max(finished_at) FILTER (
+               WHERE status = 'success' OR (status = 'partial' AND rows_loaded > 0)
+           ) AS last_success_at,
            max(started_at) AS last_attempt_at,
            (array_agg(status ORDER BY started_at DESC))[1] AS last_status,
            now() AS checked_at

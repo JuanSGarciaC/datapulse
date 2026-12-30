@@ -26,8 +26,8 @@
 - **Excepción acotada (2026-11-21):** la bandeja de cuarentena del panel necesita leer
   `raw.quarantine`. En lugar de dar `raw` a `dp_reader`, la migración 0003 crea la vista
   `ops.v_quarantine`. La vista corre con los permisos de su dueño y solo expone los errores,
-  el lote y el archivo; los nombres no salen y el email llega enmascarado. Se retiran a
-  `dp_pipeline` y `dp_transform` los permisos que heredarían en `ops`, para que la vista no
-  sea una puerta a `raw`. Una prueba de integración lo verifica.
+  el lote, el archivo y los campos que una regla puede señalar (lista de la migración 0005),
+  con el email enmascarado. Se retiran a `dp_pipeline` y `dp_transform` los permisos que
+  heredarían en `ops`, para que la vista no sea una puerta a `raw`. Una prueba de integración lo verifica.
 - La migración 0004 aplica el mismo trato a `ops.v_order_lineage` (linaje de pedidos): de
   `raw.orders` solo expone estado, fechas, lote, archivo y fila, sin líneas ni `_extra`.
