@@ -84,7 +84,7 @@ switch ($Command) {
     'security'  {
         Invoke-Step uv @('run', 'bandit', '-q', '-c', 'pyproject.toml', '-r', 'src')
         $req = Join-Path $env:TEMP 'datapulse-audit-req.txt'
-        uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt | Out-File -Encoding utf8 $req
+        uv export --frozen --no-hashes --no-emit-project --format requirements-txt | Out-File -Encoding utf8 $req
         Invoke-Step uv @('run', 'pip-audit', '-r', $req, '--progress-spinner', 'off')
     }
     'check'     {
