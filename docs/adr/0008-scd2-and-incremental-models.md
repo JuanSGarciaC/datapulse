@@ -29,7 +29,7 @@ pedido* y reconstruibles.
 - Un `--full-refresh` produce exactamente el mismo resultado que la carga incremental día a
   día. Está probado fila a fila.
 - `raw` debe conservar toda la historia, cosa que ya garantiza el diseño append-only (ADR-0003).
-- **Limitación:** si una corrección *anterior* de un cliente llega tarde (un `updated_at` más
-  antiguo que otro ya cargado), `dim_customer` se corrige sola en la siguiente ejecución, pero
-  los hechos ya calculados de forma incremental no se reasignan hasta un `--full-refresh`. Una
-  ejecución completa semanal programada lo resolvería; queda documentado.
+- **Clientes tardíos (corregido el 2026-12-29):** un cliente puede llegar después de su pedido, o
+  traer una versión anterior a él. Además de los pedidos nuevos, el incremental recalcula los que
+  apuntan a una versión de cliente que ya no es la que corresponde a `order_ts`. El coste es un
+  cruce de los hechos con `dim_customer` en cada ejecución.

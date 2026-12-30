@@ -26,6 +26,17 @@ with items as (
         select order_id from {{ ref('stg_orders') }}
         where _ingested_at > (select coalesce(max(_ingested_at), '1900-01-01') from {{ this }})
     )
+    -- El cliente (o una versión suya) puede llegar después del pedido: se recalculan también
+    -- los pedidos cuya versión vigente ya no es la guardada.
+    or order_id in (
+        select f.order_id
+        from {{ this }} as f
+        left join {{ ref('dim_customer') }} as c
+            on c.customer_id = f.customer_id
+            and f.order_ts >= c.valid_from
+            and (c.valid_to is null or f.order_ts < c.valid_to)
+        where f.customer_sk is distinct from c.customer_sk
+    )
     {% endif %}
 )
 
