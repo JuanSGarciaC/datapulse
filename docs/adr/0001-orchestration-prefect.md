@@ -26,6 +26,9 @@ Prefect 3. Es la alternativa **más sencilla que sigue siendo orquestación real
   `prefect==3.9.*` con `fastapi>=0.139,<0.151` (resuelto a 0.150.0) y se verificó ejecutando
   un flujo con reintentos. Lección: un lockfile resuelto no garantiza compatibilidad; hay que
   ejecutar.
+- **Actualizado el 2026-12-29:** Prefect 3.9.8 elimina `orjson` (cuatro CVE sin versión
+  corregida) y exige `fastapi>=0.165,<0.166`. Se fija `prefect>=3.9.8,<3.10` y se vuelve a
+  verificar ejecutando los flujos en CI (pruebas de integración y stack de Docker).
 
 ## Implementación (fase 4)
 - **Servidor y metadata:** el servidor de Prefect corre con nuestra propia imagen y guarda su
