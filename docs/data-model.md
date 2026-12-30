@@ -63,7 +63,7 @@ flowchart LR
   versión nueva de un pedido se borran todas sus líneas y se insertan las nuevas. Si la nueva
   versión trae menos líneas, no quedan líneas fantasma.
 - **Prueba de equivalencia:** `test_incremental_day_by_day_equals_full_refresh` carga los 3 días
-  ejecutando dbt tras cada uno y compara el resultado, fila a fila, con un `--full-refresh`.
+  ejecutando dbt tras cada uno, añade clientes que llegan tarde y compara el resultado, fila a fila, con un `--full-refresh`.
 
 ## Pruebas de dbt (39)
 
