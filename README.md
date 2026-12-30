@@ -170,10 +170,10 @@ Detalle de capas y componentes en [architecture.md](docs/architecture.md).
 
 ## En números
 
-Pruebas contadas el 2026-11-21 en local (Python 3.13, PostgreSQL 16): las 327 de un `pytest`
-sin marcas pasan. La cobertura y el resto de cifras son del
+Pruebas contadas el 2026-12-29: las 354 de un `pytest` sin marcas pasan en CI. La cobertura y
+el resto de cifras son del
 [CI del 2026-11-10](https://github.com/JuanSGarciaC/datapulse/actions/runs/42906717769)
-(ubuntu-24.04, Python 3.13, PostgreSQL en contenedor); esta versión aún no ha pasado por CI.
+(ubuntu-24.04, Python 3.13, PostgreSQL en contenedor).
 
 | | |
 |---|---|
