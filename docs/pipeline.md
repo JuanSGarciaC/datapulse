@@ -37,7 +37,7 @@ conjunto de registros seleccionados: si no cambió nada, el lote se omite.
 | Fuente | Reglas |
 |--------|--------|
 | Clientes | `not_null:{customer_id,email,updated_at}`, `format:{customer_id,email,country}`, `type:{signup_date,updated_at}`, `accepted_values:segment` |
-| Pedidos | `not_null:{order_id,customer_id,order_ts,updated_at,status}`, `format:{order_id,customer_id,currency}`, `type:{order,order_ts,updated_at,items,items.*}`, `not_empty:items`, `duplicate:items.line_no`, `range:items.{quantity,product_id,unit_price}`, `accepted_values:status` |
+| Pedidos | `not_null:{order_id,customer_id,order_ts,updated_at,status}`, `format:{order_id,customer_id,currency}`, `type:{order,order_ts,updated_at,items,items.*}`, `not_empty:items`, `duplicate:items.line_no`, `range:items.{quantity,product_id,unit_price}`, `accepted_values:{status,currency}` (solo USD: los ingresos se suman sin convertir) |
 | Productos | `not_null:{id,title,category,price,updatedAt}`, `type:*` numéricos y fechas, `range:{price,discountPercentage,rating,stock,id}` |
 | Todas | `duplicate_in_batch` (aviso), `schema_change:*` (aviso o rechazo), `error_budget` |
 

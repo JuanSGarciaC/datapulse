@@ -47,6 +47,7 @@ RULES: Final = (
     "not_null:status",
     "accepted_values:status",
     "format:currency",
+    "accepted_values:currency",
     "type:items",
     "not_empty:items",
     "type:items.line_no",
@@ -112,6 +113,9 @@ def _check_header(order: dict[str, Any], add: Any) -> None:
     currency = order.get("currency")
     if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
         add("format:currency", "currency", "se esperaba código ISO 4217")
+    elif currency != "USD":
+        # Los modelos suman importes sin convertir: otra moneda falsearía los ingresos.
+        add("accepted_values:currency", "currency", f"solo se admite USD, llegó {currency}")
 
 
 def _check_items(items: object, add: Any) -> None:
