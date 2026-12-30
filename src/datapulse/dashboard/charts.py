@@ -189,13 +189,20 @@ def rows_per_day(volumes: list[dict[str, Any]]) -> Figure:
 
 
 def duration_by_flow(volumes: list[dict[str, Any]]) -> Figure:
-    per_flow: dict[str, list[float]] = defaultdict(list)
+    per_flow: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for v in volumes:
         if v["avg_duration_s"] is not None:
-            per_flow[v["flow_name"]].append(v["avg_duration_s"])
+            per_flow[v["flow_name"]].append(v)
     values = [
-        {"flow": f, "seconds": round(sum(d) / len(d), 2), "max": round(max(d), 2)}
-        for f, d in sorted(per_flow.items())
+        {
+            "flow": f,
+            # Ponderada: un día con 24 ejecuciones pesa más que uno con una sola.
+            "seconds": round(
+                sum(d["avg_duration_s"] * d["runs"] for d in days) / sum(d["runs"] for d in days), 2
+            ),
+            "max": round(max(d["max_duration_s"] for d in days), 2),
+        }
+        for f, days in sorted(per_flow.items())
     ]
     chart = (
         _base(values)

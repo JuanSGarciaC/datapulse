@@ -90,8 +90,8 @@ def test_bootstrap_creates_login_user_idempotently_with_default_group_role(
     migrated_db: Engine,
 ) -> None:
     username = f"dp_it_{uuid.uuid4().hex[:8]}"
-    # Contraseña con comillas y backslash: verifica el escapado de quote_literal.
-    user = ServiceUser(username, "dp_reader", SecretStr("it's-a \\ tricky 'pwd'"))
+    # Comillas y backslash: escapado de quote_literal. «:x» y «%»: no son parámetros de SQL.
+    user = ServiceUser(username, "dp_reader", SecretStr("it's-a \\ tricky 'pwd' #:x \\:y 100%"))
     try:
         with migrated_db.begin() as conn:
             ensure_user(conn, user)

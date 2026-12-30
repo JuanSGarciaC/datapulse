@@ -170,14 +170,14 @@ Detalle de capas y componentes en [architecture.md](docs/architecture.md).
 
 ## En números
 
-Pruebas contadas el 2026-11-21 en local (Python 3.13, PostgreSQL 16): las 327 de un `pytest`
-sin marcas pasan. La cobertura y el resto de cifras son del
+Pruebas contadas el 2026-12-29: las 354 de un `pytest` sin marcas pasan en CI. La cobertura y
+el resto de cifras son del
 [CI del 2026-11-10](https://github.com/JuanSGarciaC/datapulse/actions/runs/42906717769)
-(ubuntu-24.04, Python 3.13, PostgreSQL en contenedor); esta versión aún no ha pasado por CI.
+(ubuntu-24.04, Python 3.13, PostgreSQL en contenedor).
 
 | | |
 |---|---|
-| Pruebas Python | **345**: 257 unitarias, 57 de integración contra PostgreSQL real, 26 de contrato (13 contra DummyJSON real), 5 E2E contra el stack. Un `pytest` sin marcas ejecuta 327; las 18 restantes (DummyJSON real y E2E) tienen su propio job |
+| Pruebas Python | **372**: 282 unitarias, 59 de integración contra PostgreSQL real, 26 de contrato (13 contra DummyJSON real), 5 E2E contra el stack. Un `pytest` sin marcas ejecuta 354; las 18 restantes (DummyJSON real y E2E) tienen su propio job |
 | Pruebas de dbt | **39** (unicidad, relaciones, valores aceptados y 5 conciliaciones singulares) |
 | Cobertura | 91 % de líneas y ramas (el CI exige ≥ 90 %); la página del panel se prueba con `AppTest`, que la herramienta de cobertura no mide |
 | Defectos sintéticos | **37** documentados en `manifest.json`; una prueba exige que el pipeline los detecte **exactamente** |

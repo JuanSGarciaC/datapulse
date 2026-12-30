@@ -36,7 +36,7 @@ DAILY = [
 ]  # fmt: skip
 VOLUMES = [
     {"day": "2026-01-01", "flow_name": "ingest", "runs": 2, "failed_runs": 1, "rows_read": 300,
-     "rows_loaded": 290, "rows_rejected": 10, "avg_duration_s": 2.0, "max_duration_s": 3.0},
+     "rows_loaded": 290, "rows_rejected": 10, "avg_duration_s": 2.0, "max_duration_s": 5.0},
     {"day": "2026-01-02", "flow_name": "ingest", "runs": 1, "failed_runs": 0, "rows_read": 100,
      "rows_loaded": 100, "rows_rejected": 0, "avg_duration_s": 4.0, "max_duration_s": 4.0},
     {"day": "2026-01-02", "flow_name": "transform", "runs": 1, "failed_runs": 0, "rows_read": 0,
@@ -473,10 +473,16 @@ def test_rows_per_day_has_two_labelled_series() -> None:
 
 def test_duration_by_flow_ignores_flows_without_duration() -> None:
     values = _values(_spec(charts.duration_by_flow(VOLUMES)))
-    assert values == [{"flow": "ingest", "seconds": 3.0, "max": 4.0}]
+    # 2 ejecuciones de 2 s y 1 de 4 s; la máxima es la de una ejecución, no la de un promedio.
+    assert values == [{"flow": "ingest", "seconds": 2.67, "max": 5.0}]
 
 
 # ------------------------------------------------------------------ cliente HTTP
+def test_ready_survives_a_proxy_error_page() -> None:
+    client, _ = _client(lambda _: httpx.Response(502, text="<html>Bad Gateway</html>"))
+    assert client.ready()["status"] == "unreachable"
+
+
 def _client(handler: Any) -> tuple[ApiClient, list[httpx.Request]]:
     seen: list[httpx.Request] = []
 

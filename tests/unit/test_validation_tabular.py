@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from datapulse.validation.contracts import CUSTOMERS, PRODUCTS, flatten_product
+from datapulse.validation.files import validate_customers_csv
 from datapulse.validation.report import Severity
 from datapulse.validation.tabular import ColumnSpec, Kind, TabularContract, validate_tabular
 
@@ -165,3 +166,22 @@ def test_flatten_product_moves_meta_and_keeps_everything_else() -> None:
     assert known["brand"] is None
     assert extra == {"images": ["a.webp"], "meta": {"barcode": "123"}}
     assert set(known) == set(PRODUCTS.names)
+
+
+def test_customers_csv_with_nul_is_rejected() -> None:
+    header = ",".join(CUSTOMERS.names)
+    row = "C00001,a\0b,x,a@example.com,Quito,EC,smb,2024-01-01,2026-01-01T00:00:00Z"
+    report = validate_customers_csv(f"{header}\n{row}\n".encode())
+    assert "CSV ilegible" in str(report.rejected_reason)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("id", str(2**31)), ("stock", str(2**31)), ("price", "10000000000")]
+)
+def test_product_numbers_that_do_not_fit_the_column_are_quarantined(field: str, value: str) -> None:
+    row = {
+        "id": "1", "title": "t", "category": "c", "price": "9.99", "stock": "1",
+        "updatedAt": "2026-01-01T00:00:00Z",
+    }  # fmt: skip
+    report = validate_tabular(PRODUCTS, frame(row | {field: value}))
+    assert [e.rule for q in report.quarantined for e in q.errors] == [f"range:{field}"]

@@ -35,6 +35,7 @@ HEADER_FIELDS: Final = (
 )
 ITEM_FIELDS: Final = ("line_no", "product_id", "quantity", "unit_price")
 RULES: Final = (
+    "type:order",
     "not_null:order_id",
     "format:order_id",
     "not_null:customer_id",
@@ -49,6 +50,7 @@ RULES: Final = (
     "type:items",
     "not_empty:items",
     "type:items.line_no",
+    "duplicate:items.line_no",
     "type:items.product_id",
     "range:items.product_id",
     "type:items.quantity",
@@ -59,10 +61,16 @@ RULES: Final = (
 _ORDER_ID = re.compile(r"^O\d{6}$")
 _CUSTOMER_ID = re.compile(r"^C\d{5}$")
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
+# Límites de los tipos con los que dbt aplana las líneas (stg_order_items). ``raw`` guarda jsonb
+# y los aceptaría, pero después ningún modelo podría construirse.
+_MAX_INT: Final = 2**31 - 1
+_MAX_PRICE: Final = 9_999_999_999.99  # numeric(12, 2)
+_MAX_AMOUNT: Final = 999_999_999_999.99  # numeric(14, 2)
 
 
 def _is_int(value: object) -> TypeGuard[int]:
-    return isinstance(value, int) and not isinstance(value, bool)
+    """Entero de 32 bits."""
+    return isinstance(value, int) and not isinstance(value, bool) and abs(value) <= _MAX_INT
 
 
 def _is_number(value: object) -> TypeGuard[int | float]:
@@ -88,7 +96,7 @@ def _check_header(order: dict[str, Any], add: Any) -> None:
         value = order.get(name)
         if _blank(value):
             add(f"not_null:{name}", name, "valor obligatorio ausente")
-        elif not isinstance(value, str) or not pattern.match(value):
+        elif not isinstance(value, str) or not pattern.fullmatch(value):
             add(f"format:{name}", name, f"no cumple {pattern.pattern}")
     for name in ("order_ts", "updated_at"):
         value = order.get(name)
@@ -102,7 +110,7 @@ def _check_header(order: dict[str, Any], add: Any) -> None:
     elif status not in vocab.ORDER_STATUSES:
         add("accepted_values:status", "status", f"valor no permitido: {status!r}")
     currency = order.get("currency")
-    if not isinstance(currency, str) or not _CURRENCY.match(currency):
+    if not isinstance(currency, str) or not _CURRENCY.fullmatch(currency):
         add("format:currency", "currency", "se esperaba código ISO 4217")
 
 
@@ -118,15 +126,16 @@ def _check_items(items: object, add: Any) -> None:
             add("type:items", "items", "cada línea debe ser un objeto")
             continue
         if not _is_int(item.get("line_no")):
-            add("type:items.line_no", "items.line_no", "se esperaba entero")
+            add("type:items.line_no", "items.line_no", "se esperaba entero de 32 bits")
         product_id = item.get("product_id")
         if not _is_int(product_id):
-            add("type:items.product_id", "items.product_id", "se esperaba entero")
+            add("type:items.product_id", "items.product_id", "se esperaba entero de 32 bits")
         elif product_id < 1:
             add("range:items.product_id", "items.product_id", "debe ser >= 1")
         quantity = item.get("quantity")
         if not _is_int(quantity):
-            add("type:items.quantity", "items.quantity", f"se esperaba entero, llegó {quantity!r}")
+            message = f"se esperaba entero de 32 bits, llegó {quantity!r}"
+            add("type:items.quantity", "items.quantity", message[:200])
         elif quantity <= 0:
             add("range:items.quantity", "items.quantity", f"debe ser > 0, llegó {quantity}")
         price = item.get("unit_price")
@@ -134,6 +143,15 @@ def _check_items(items: object, add: Any) -> None:
             add("type:items.unit_price", "items.unit_price", "se esperaba número")
         elif price < 0:
             add("range:items.unit_price", "items.unit_price", "debe ser >= 0")
+        elif price > _MAX_PRICE or (_is_int(quantity) and quantity * price > _MAX_AMOUNT):
+            add("range:items.unit_price", "items.unit_price", "precio o importe demasiado grande")
+    _check_line_numbers(items, add)
+
+
+def _check_line_numbers(items: list[Any], add: Any) -> None:
+    lines = [n for item in items if isinstance(item, dict) and _is_int(n := item.get("line_no"))]
+    if len(set(lines)) < len(lines):
+        add("duplicate:items.line_no", "items.line_no", "número de línea repetido")
 
 
 def validate_order(order: object) -> list[RowError]:
@@ -188,6 +206,7 @@ def validate_orders(document: object, *, max_error_rate: float = 0.2) -> Validat
     for row_number, order in unique:
         errors = validate_order(order)
         key = order.get("order_id") if isinstance(order, dict) else None
+        key = None if key is None else str(key)  # puede llegar un número o un objeto
         for error in errors:
             failures[error.rule].append(key)
         if errors:

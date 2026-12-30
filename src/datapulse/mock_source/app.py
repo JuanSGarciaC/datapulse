@@ -133,7 +133,7 @@ def create_app(settings: MockSettings | None = None, catalog: Catalog | None = N
 
     def require_admin(x_mock_admin_token: Annotated[str | None, Header()] = None) -> None:
         expected = settings.admin_token
-        if expected is None:
+        if not expected:  # sin definir o vacío
             raise HTTPException(status_code=404)
         given = (x_mock_admin_token or "").encode()
         if not secrets.compare_digest(given, expected.get_secret_value().encode()):

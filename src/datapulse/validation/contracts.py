@@ -30,17 +30,28 @@ CUSTOMERS: Final = TabularContract(
     ),
 )
 
+# Topes de las columnas de raw.products: un solo valor mayor haría fallar el lote entero.
+MAX_INT: Final = 2**31 - 1
+MAX_PRICE: Final = 9_999_999_999.99  # numeric(12, 2)
+
 PRODUCTS: Final = TabularContract(
     source="products_api",
     key="id",
     columns=(
-        ColumnSpec("id", kind=Kind.INT, required=True, min_value=1, target="product_id"),
+        ColumnSpec(
+            "id",
+            kind=Kind.INT,
+            required=True,
+            min_value=1,
+            max_value=MAX_INT,
+            target="product_id",
+        ),
         ColumnSpec("title", required=True),
         ColumnSpec("description"),
         ColumnSpec("category", required=True),
         ColumnSpec("brand"),
         ColumnSpec("sku"),
-        ColumnSpec("price", kind=Kind.DECIMAL, required=True, min_value=0),
+        ColumnSpec("price", kind=Kind.DECIMAL, required=True, min_value=0, max_value=MAX_PRICE),
         ColumnSpec(
             "discountPercentage",
             kind=Kind.DECIMAL,
@@ -49,7 +60,7 @@ PRODUCTS: Final = TabularContract(
             target="discount_percentage",
         ),
         ColumnSpec("rating", kind=Kind.DECIMAL, min_value=0, max_value=5),
-        ColumnSpec("stock", kind=Kind.INT, min_value=0),
+        ColumnSpec("stock", kind=Kind.INT, min_value=0, max_value=MAX_INT),
         ColumnSpec("availabilityStatus", target="availability_status"),
         ColumnSpec("createdAt", kind=Kind.DATETIME, target="created_at"),
         ColumnSpec("updatedAt", kind=Kind.DATETIME, required=True, target="updated_at"),

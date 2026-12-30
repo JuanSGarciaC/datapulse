@@ -44,7 +44,9 @@ class ApiSettings(BaseSettings):
     @field_validator("admin_key")
     @classmethod
     def _strong_admin(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and len(value.get_secret_value()) < MIN_KEY_LENGTH:
+        if not value:  # Docker Compose pasa la variable vacía cuando no se define
+            return None
+        if len(value.get_secret_value()) < MIN_KEY_LENGTH:
             raise ValueError(
                 f"la clave de administración debe tener al menos {MIN_KEY_LENGTH} caracteres"
             )
