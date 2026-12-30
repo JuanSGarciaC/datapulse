@@ -11,9 +11,11 @@ import json
 import random
 from collections import Counter
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import httpx2 as httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, event, text
@@ -336,6 +338,56 @@ def test_broken_files_are_rejected_once(
     assert second.status == "skipped"
     assert scalar(migrated_db, "SELECT status FROM ops.pipeline_runs") == "partial"
     assert scalar(migrated_db, "SELECT count(*) FROM raw.customers") == 0
+
+
+def test_unstorable_orders_do_not_break_the_load(
+    pipeline_engine: Engine, migrated_db: Engine, tmp_path: Path
+) -> None:
+    batch = json.loads((SAMPLES / "orders/orders_batch_001.json").read_text(encoding="utf-8"))
+    good = next(o for o in batch["orders"] if o["order_id"] == "O000065")
+    line = good["items"][0]
+    bad = [
+        good | {"order_id": {"id": 1}},
+        good | {"order_id": "O900001", "items": [line, line]},
+        good | {"order_id": "O900002", "items": [line | {"quantity": 2**31}]},
+    ]
+    fine = [good | {"order_id": f"O8{n:05d}"} for n in range(20)]
+    # Un nombre más largo que task_runs.task_name tampoco debe tumbar el flujo.
+    mixed = tmp_path / f"orders_{'x' * 120}.json"
+    mixed.write_text(json.dumps({"orders": fine + bad}), encoding="utf-8")
+    nul = tmp_path / "orders_nul.json"
+    nul.write_text(json.dumps({"orders": [good | {"note": "a\0b"}]}), encoding="utf-8")
+    with RunRecorder(pipeline_engine, "t", trigger="test") as run:
+        first = ingest_orders_file(pipeline_engine, run, mixed)
+        second = ingest_orders_file(pipeline_engine, run, nul)
+    assert (first.status, first.rows_loaded, first.rows_quarantined) == ("success", 20, 3)
+    assert second.status == "rejected"
+    assert scalar(migrated_db, "SELECT count(*) FROM raw.quarantine") == 3
+
+
+def test_a_future_timestamp_does_not_freeze_the_watermark(
+    pipeline_engine: Engine, migrated_db: Engine
+) -> None:
+    def product(product_id: int, updated_at: str) -> dict[str, Any]:
+        return {
+            "id": product_id, "title": "t", "category": "c", "price": 1,
+            "meta": {"createdAt": "2026-01-01T00:00:00Z", "updatedAt": updated_at},
+        }  # fmt: skip
+
+    def run(*products: dict[str, Any]) -> Any:
+        body = {"products": products, "total": len(products), "skip": 0, "limit": len(products)}
+        http = httpx.Client(
+            base_url="http://mock",
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, json=body)),
+        )
+        with http, RunRecorder(pipeline_engine, "t", trigger="test") as recorder:
+            return ingest_products(
+                pipeline_engine, recorder, ProductsClient(http), base_url="http://mock"
+            )
+
+    run(product(1, "2099-01-01T00:00:00Z"))
+    now = datetime.now(UTC).isoformat()
+    assert run(product(1, "2099-01-01T00:00:00Z"), product(2, now)).rows_loaded == 1
 
 
 def test_run_and_task_tracking(pipeline_engine: Engine, migrated_db: Engine) -> None:

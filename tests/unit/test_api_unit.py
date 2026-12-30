@@ -101,8 +101,11 @@ def test_admin_rejects_full_refresh_and_unknown_fields(client: TestClient) -> No
     )
 
 
-def test_admin_endpoint_hidden_without_admin_key(down_engine: Any) -> None:
-    app = create_app(settings(admin_key=None), engine=down_engine)
+@pytest.mark.parametrize("missing", [None, SecretStr("")])  # Compose la pasa vacía
+def test_admin_endpoint_hidden_without_admin_key(
+    down_engine: Any, missing: SecretStr | None
+) -> None:
+    app = create_app(settings(admin_key=missing), engine=down_engine)
     with TestClient(app) as tc:
         assert (
             tc.post("/v1/admin/pipelines/daily/runs", headers={"X-API-Key": READ_KEY}).status_code

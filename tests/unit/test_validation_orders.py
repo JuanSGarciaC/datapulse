@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any
 
 import pytest
 
+from datapulse.validation.files import validate_orders_json
 from datapulse.validation.orders import validate_order, validate_orders
 
 ORDER: dict[str, Any] = {
@@ -63,6 +65,16 @@ def test_valid_order_is_typed() -> None:
         ("items.unit_price", float("nan"), "type:items.unit_price"),
         ("items.unit_price", -0.01, "range:items.unit_price"),
         ("items.line_no", 1.5, "type:items.line_no"),
+        # Lo que dbt no podría convertir a int o numeric(12, 2) bloquearía todos los modelos.
+        ("items.line_no", 2**31, "type:items.line_no"),
+        ("items.product_id", 2**31, "type:items.product_id"),
+        ("items.quantity", 2**31, "type:items.quantity"),
+        ("items.unit_price", 1e10, "range:items.unit_price"),
+        ("items.unit_price", float("inf"), "range:items.unit_price"),
+        # «$» también casa antes de un salto de línea final.
+        ("order_id", "O000001\n", "format:order_id"),
+        ("customer_id", "C00001\n", "format:customer_id"),
+        ("currency", "USD\n", "format:currency"),
     ],
 )
 def test_each_rule(path: str, value: object, rule: str) -> None:
@@ -100,3 +112,41 @@ def test_document_without_orders_list_is_rejected(document: object) -> None:
 def test_error_budget() -> None:
     report = validate_orders({"orders": [ORDER, with_("currency", "x")]}, max_error_rate=0.4)
     assert report.rejected
+
+
+def test_repeated_line_numbers_are_quarantined() -> None:
+    order = copy.deepcopy(ORDER)
+    order["items"] = [ORDER["items"][0], dict(ORDER["items"][0], product_id=4)]
+    assert [e.rule for e in validate_order(order)] == ["duplicate:items.line_no"]
+
+
+def test_line_amount_must_fit_the_model() -> None:
+    order = with_("items.quantity", 1_000)
+    order["items"][0]["unit_price"] = 9_999_999_999
+    assert [e.rule for e in validate_order(order)] == ["range:items.unit_price"]
+
+
+def test_quarantined_key_is_always_text() -> None:
+    report = validate_orders({"orders": [with_("order_id", 231), with_("order_id", {"a": 1})]})
+    assert [q.record_key for q in report.quarantined] == ["231", "{'a': 1}"]
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"orders": [' + b"9" * 5000 + b"]}",  # Python limita los dígitos de un entero
+        b'{"orders": [{"x": NaN}]}',
+        b'{"orders": [{"x": 1e999}]}',
+        b'{"orders": [{"x": "a\\u0000b"}]}',
+        b'{"orders": [{"x": "\\ud800"}]}',
+    ],
+    ids=["entero-enorme", "nan", "infinito", "nul", "sustituto-suelto"],
+)
+def test_json_that_postgres_cannot_store_is_rejected(raw: bytes) -> None:
+    assert "JSON ilegible" in str(validate_orders_json(raw).rejected_reason)
+
+
+def test_escaped_text_that_only_looks_like_nul_is_accepted() -> None:
+    order = ORDER | {"note": "\\u0000 y \U0001f600"}
+    report = validate_orders_json(json.dumps({"orders": [order]}).encode())
+    assert report.valid[0]["_extra"] == {"note": order["note"]}
