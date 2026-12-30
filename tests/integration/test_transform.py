@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import uuid
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -180,10 +181,26 @@ def test_scd2_point_in_time_join(loaded: Engine) -> None:
     )
 
 
-def test_incremental_day_by_day_equals_full_refresh(dbt_env: Engine, api: TestClient) -> None:
+def test_incremental_day_by_day_equals_full_refresh(
+    dbt_env: Engine, api: TestClient, tmp_path: Path
+) -> None:
     for i in range(3):
         ingest_day(dbt_env, api, i)
         build()  # incremental tras cada día
+    # Día 4, sin pedidos: llega un cliente que faltaba y una versión de otro, anterior a un
+    # pedido suyo ya cargado. Los hechos deben apuntar a ellas sin reconstruir la tabla.
+    late = q(
+        dbt_env,
+        "SELECT DISTINCT ON (customer_sk IS NULL) customer_id, order_ts "
+        "FROM marts.fct_order_items ORDER BY customer_sk IS NULL, order_ts DESC",
+    )
+    assert len(late) == 2
+    path = tmp_path / "customers_2026-01-04.csv"
+    rows = [f"{c},late@example.com,{(ts - timedelta(minutes=1)).isoformat()}" for c, ts in late]
+    path.write_text("\n".join(["customer_id,email,updated_at", *rows]), encoding="utf-8")
+    with RunRecorder(dbt_env, "test_ingest", trigger="test") as run:
+        assert ingest_customers_file(dbt_env, run, path).rows_loaded == 2
+    build()
     incremental = q(dbt_env, "SELECT * FROM marts.fct_order_items ORDER BY order_id, line_no")
     daily_inc = q(dbt_env, "SELECT * FROM marts.fct_daily_sales ORDER BY 1, 2")
 
