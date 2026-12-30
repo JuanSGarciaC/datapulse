@@ -69,10 +69,12 @@ class BatchOutcome:
     rows_quarantined: int = 0
     duplicates_in_batch: int = 0
     reason: str | None = None
+    # También al reenviar un lote ya rechazado: se omite, pero sus datos siguen sin entrar.
+    rejected: bool = False
 
     @property
     def partial(self) -> bool:
-        return self.status == "rejected" or self.rows_quarantined > 0
+        return self.rejected or self.rows_quarantined > 0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -248,6 +250,7 @@ def process_batch(
             ).first()
             if existing is not None and existing.status in {"success", "rejected"}:
                 outcome.status = "skipped"
+                outcome.rejected = existing.status == "rejected"
                 outcome.batch_id = existing.batch_id
                 outcome.reason = (
                     f"contenido ya procesado (lote {existing.batch_id}, {existing.status})"
@@ -271,6 +274,7 @@ def process_batch(
             _insert_quality(conn, run_id, batch_id, table, report)
             if report.rejected:
                 outcome.status = "rejected"
+                outcome.rejected = True
                 outcome.reason = report.rejected_reason
                 final_status, rejected_count = "rejected", report.rows_read
             else:

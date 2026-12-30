@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
@@ -12,6 +13,8 @@ from datapulse.config import DatabaseSettings
 from datapulse.db.bootstrap import ServiceUser, ensure_user
 from datapulse.db.bootstrap import main as bootstrap_main
 from datapulse.db.engine import build_engine, check_connection
+from datapulse.ingestion.service import ingest_customers_file
+from datapulse.observability.runs import RunRecorder
 
 pytestmark = pytest.mark.integration
 
@@ -160,3 +163,33 @@ def _assert_service_logins(
         with engine.connect() as conn:
             assert conn.execute(text("SELECT current_user")).scalar_one() == group
         engine.dispose()
+
+
+def test_quarantine_view_hides_fields_no_rule_points_to(
+    migrated_db: Engine, tmp_path: Path
+) -> None:
+    """Una columna nueva de la fuente (un teléfono) no debe llegar sola a la API."""
+    header = (
+        "customer_id,first_name,last_name,email,city,country,segment,signup_date,updated_at,phone"
+    )
+    rows = [
+        f"C0000{i},Ana,Ruiz,{'mal' if i == 0 else f'a{i}@x.co'},Cali,CO,,2026-01-0{i + 1},"
+        f"2026-01-01T00:00:00Z,300555{i}"
+        for i in range(6)
+    ]
+    path = tmp_path / "customers.csv"
+    path.write_text("\n".join([header, *rows]), encoding="utf-8")
+    with RunRecorder(migrated_db, "ingest_customers", source_name="customers_csv") as run:
+        assert ingest_customers_file(migrated_db, run, path).rows_quarantined == 1
+    with migrated_db.connect() as conn:
+        raw = conn.execute(text("SELECT payload FROM raw.quarantine")).scalar_one()
+        shown = conn.execute(text("SELECT payload_masked FROM ops.v_quarantine")).scalar_one()
+    assert raw["phone"] == "3005550"  # en raw se conserva entera
+    assert shown == {
+        "customer_id": "C00000",
+        "country": "CO",
+        "segment": None,
+        "signup_date": "2026-01-01",
+        "updated_at": "2026-01-01T00:00:00Z",
+        "email": "ma***",
+    }
