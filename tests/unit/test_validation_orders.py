@@ -52,6 +52,7 @@ def test_valid_order_is_typed() -> None:
         ("status", "lost", "accepted_values:status"),
         ("status", None, "not_null:status"),
         ("currency", "usd", "format:currency"),
+        ("currency", "COP", "accepted_values:currency"),
         ("items", "x", "type:items"),
         ("items", [], "not_empty:items"),
         ("items", ["x"], "type:items"),
