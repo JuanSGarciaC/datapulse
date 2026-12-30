@@ -93,8 +93,9 @@ jobs:
       - name: Análisis estático (bandit)
         run: uv run bandit -c pyproject.toml -r src
       - name: Vulnerabilidades en dependencias (pip-audit)
+        # Incluye el grupo dev: el propio CI y los equipos de desarrollo lo instalan.
         run: |
-          uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt > /tmp/requirements.txt
+          uv export --frozen --no-hashes --no-emit-project --format requirements-txt > /tmp/requirements.txt
           uv run pip-audit -r /tmp/requirements.txt --progress-spinner off
       - name: Secretos en el historial (gitleaks)
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0

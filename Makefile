@@ -29,7 +29,7 @@ test-live:       ## Contrato contra DummyJSON real (requiere internet)
 
 security:        ## bandit + pip-audit
 	uv run bandit -q -c pyproject.toml -r src
-	uv export --frozen --no-dev --no-hashes --no-emit-project --format requirements-txt > .audit-req.txt
+	uv export --frozen --no-hashes --no-emit-project --format requirements-txt > .audit-req.txt
 	uv run pip-audit -r .audit-req.txt --progress-spinner off; rc=$$?; rm -f .audit-req.txt; exit $$rc
 
 check: lint typecheck test security  ## Todo lo que corre CI (salvo test-live)
